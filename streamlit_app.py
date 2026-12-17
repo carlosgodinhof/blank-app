@@ -109,7 +109,7 @@ with st.sidebar:
             st.session_state.pop("editing_event_id", None)
             st.rerun()
     st.divider()
-    st.caption("Godinho RUN • Comunidade de Treinos")
+    st.caption("RUN WITH PLEASURE • Comunidade de Treinos")
 
 # -------------------------------------------------------------
 # 4. Carregamento de Dados
@@ -129,7 +129,7 @@ hero_html = f"""
 <div class="hero-container">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div>
-            <div class="hero-title">🏃 Godinho RUN</div>
+            <div class="hero-title">🏃 RUN WITH PLEASURE</div>
             <div class="hero-subtitle">Plataforma Oficial de Treinos Semanais, Eventos e Decisões de Grupo</div>
         </div>
         <div style="display: flex; gap: 12px;">
