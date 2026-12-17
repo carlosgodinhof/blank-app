@@ -1,15 +1,28 @@
 import streamlit as st
 from datetime import date, time, datetime
+from pathlib import Path
+import base64
 import uuid
 import pandas as pd
 from data_manager import load_events, save_events, load_polls, save_polls
+
+LOGO_PATH = Path(__file__).parent / "assets" / "logo.jpg"
+
+
+def get_logo_base64() -> str:
+    if LOGO_PATH.exists():
+        return base64.b64encode(LOGO_PATH.read_bytes()).decode("utf-8")
+    return ""
+
+
+LOGO_B64 = get_logo_base64()
 
 # -------------------------------------------------------------
 # 1. Configuração da Página
 # -------------------------------------------------------------
 st.set_page_config(
     page_title="RUN WITH PLEASURE",
-    page_icon="🏃",
+    page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🏃",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -36,6 +49,21 @@ CUSTOM_CSS = """
         margin-bottom: 24px;
         color: #F8FAFC;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .hero-brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+    }
+    .hero-logo {
+        width: 78px;
+        height: 78px;
+        border-radius: 50%;
+        object-fit: cover;
+        background: #FFFFFF;
+        padding: 3px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        flex-shrink: 0;
     }
     .hero-title {
         font-size: 2.1rem;
@@ -91,6 +119,8 @@ if "is_admin" not in st.session_state:
 
 # Sidebar para Autenticação / Modo Admin
 with st.sidebar:
+    if LOGO_PATH.exists():
+        st.image(str(LOGO_PATH), width=140)
     st.markdown("### 🔐 Acesso à Gestão")
     if not st.session_state["is_admin"]:
         st.caption("Área reservada aos organizadores para criação/edição de treinos e votações.")
@@ -125,12 +155,21 @@ total_polls = len(polls)
 today_str = date.today().strftime("%Y-%m-%d")
 upcoming_events = [e for e in events if e.get("date", "") >= today_str]
 
+logo_img_html = (
+    f'<img src="data:image/jpeg;base64,{LOGO_B64}" alt="Run With Pleasure Logo" class="hero-logo" />'
+    if LOGO_B64
+    else ""
+)
+
 hero_html = f"""
 <div class="hero-container">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-        <div>
-            <div class="hero-title">🏃 RUN WITH PLEASURE</div>
-            <div class="hero-subtitle">Plataforma Oficial de Treinos Semanais, Eventos e Decisões de Grupo</div>
+        <div class="hero-brand">
+            {logo_img_html}
+            <div>
+                <div class="hero-title">RUN WITH PLEASURE</div>
+                <div class="hero-subtitle">Plataforma Oficial de Treinos Semanais, Eventos e Decisões de Grupo</div>
+            </div>
         </div>
         <div style="display: flex; gap: 12px;">
             <div class="metric-badge">
