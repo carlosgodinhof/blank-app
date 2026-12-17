@@ -8,7 +8,7 @@ from data_manager import load_events, save_events, load_polls, save_polls
 # 1. Configuração da Página
 # -------------------------------------------------------------
 st.set_page_config(
-    page_title="Godinho RUN",
+    page_title="RUN WITH PLEASURE",
     page_icon="🏃",
     layout="wide",
     initial_sidebar_state="collapsed"
