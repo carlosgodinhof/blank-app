@@ -121,7 +121,6 @@ CUSTOM_CSS = """
 <style>
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
-    header {visibility: hidden;}
     .stDeployButton {display: none !important;}
     div[data-testid="stToolbar"] {visibility: hidden; height: 0px;}
     div[data-testid="stDecoration"] {visibility: hidden; height: 0px;}
