@@ -48,6 +48,8 @@ EVENT_DEFAULTS = {
     "leader": "",
     "max_participants": 0,
     "participants": [],
+    "coffee_spot": "",
+    "photos_url": "",
     "description": "",
     "created_at": "",
     "updated_at": "",

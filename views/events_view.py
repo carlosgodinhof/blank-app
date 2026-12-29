@@ -103,10 +103,13 @@ def render_event_card(ev: dict, is_past: bool = False):
         if ev.get("leader"):
             st.caption(f"🚩 **Pacer / Líder:** {ev['leader']}")
 
+        if ev.get("coffee_spot"):
+            st.caption(f"☕ **Café pós-treino:** {ev['coffee_spot']}")
+
         if ev.get("description"):
             st.markdown(f"ℹ️ **Notas:** {ev['description']}")
 
-        link_cols = st.columns(4)
+        link_cols = st.columns(5 if ev.get("photos_url") else 4)
         with link_cols[0]:
             if ev.get("maps_url"):
                 st.link_button("🗺️ Ver no Mapa", ev["maps_url"], use_container_width=True)
@@ -126,6 +129,9 @@ def render_event_card(ev: dict, is_past: bool = False):
             with st.popover("📲 WhatsApp", use_container_width=True):
                 st.caption("Copie a mensagem abaixo para o grupo:")
                 st.code(build_whatsapp_message(ev), language=None)
+        if ev.get("photos_url"):
+            with link_cols[4]:
+                st.link_button("📸 Ver Fotos", ev["photos_url"], use_container_width=True)
 
         participants = ev.get("participants", [])
         max_p = ev.get("max_participants", 0)
@@ -318,7 +324,9 @@ def render_events_tab(events: list[dict], upcoming_events: list[dict], past_even
 
                     location = st.text_input(
                         "Local de Encontro:",
-                        value=event_to_edit.get("location", "") if event_to_edit else "",
+                        value=event_to_edit.get("location", "Estacionamento à entrada da Praia da Barra")
+                        if event_to_edit
+                        else "Estacionamento à entrada da Praia da Barra",
                     )
                     maps_url = st.text_input(
                         "Link Google Maps (opcional):",
@@ -356,6 +364,16 @@ def render_events_tab(events: list[dict], upcoming_events: list[dict], past_even
                             value=int(event_to_edit.get("max_participants", 0)) if event_to_edit else 0,
                         )
 
+                    coffee_spot = st.text_input(
+                        "Café / Convívio pós-treino (opcional):",
+                        value=event_to_edit.get("coffee_spot", "") if event_to_edit else "",
+                        placeholder="ex: Café da Barra",
+                    )
+                    photos_url = st.text_input(
+                        "Link Álbum de Fotos (opcional):",
+                        value=event_to_edit.get("photos_url", "") if event_to_edit else "",
+                        placeholder="https://photos.app.goo.gl/...",
+                    )
                     description = st.text_area(
                         "Observações importantes:",
                         value=event_to_edit.get("description", "") if event_to_edit else "",
@@ -381,6 +399,8 @@ def render_events_tab(events: list[dict], upcoming_events: list[dict], past_even
                                 "pace": pace,
                                 "leader": leader.strip(),
                                 "max_participants": int(max_participants),
+                                "coffee_spot": coffee_spot.strip(),
+                                "photos_url": photos_url.strip(),
                                 "description": description.strip(),
                             }
                             if event_to_edit:

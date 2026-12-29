@@ -20,6 +20,8 @@ def build_ics_content(ev: dict) -> str:
     ]
     if ev.get("leader"):
         desc_parts.append(f"Pacer/Líder: {ev['leader']}")
+    if ev.get("coffee_spot"):
+        desc_parts.append(f"Café pós-treino: {ev['coffee_spot']}")
     if ev.get("maps_url"):
         desc_parts.append(f"Mapa: {ev['maps_url']}")
     if ev.get("route_url"):
@@ -63,10 +65,14 @@ def build_whatsapp_message(ev: dict) -> str:
         lines.append(f"⚡ *Ritmo:* {ev['pace']}")
     if ev.get("leader"):
         lines.append(f"🚩 *Pacer/Líder:* {ev['leader']}")
+    if ev.get("coffee_spot"):
+        lines.append(f"☕ *Café pós-treino:* {ev['coffee_spot']}")
     if ev.get("maps_url"):
         lines.append(f"🗺️ *Mapa:* {ev['maps_url']}")
     if ev.get("route_url"):
         lines.append(f"🧭 *Percurso:* {ev['route_url']}")
+    if ev.get("photos_url"):
+        lines.append(f"📸 *Fotos:* {ev['photos_url']}")
     if ev.get("description"):
         lines.append(f"ℹ️ *Notas:* {ev['description']}")
 
