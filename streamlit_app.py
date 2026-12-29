@@ -1,10 +1,23 @@
-import streamlit as st
-from datetime import date, time, datetime
-from pathlib import Path
 import base64
 import uuid
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
 import pandas as pd
-from data_manager import load_events, save_events, load_polls, save_polls
+import streamlit as st
+
+from data_manager import (
+    EVENT_STATUSES,
+    EVENT_TYPES,
+    PACE_OPTIONS,
+    add_participant,
+    delete_event,
+    load_events,
+    load_polls,
+    remove_participant,
+    save_polls,
+    upsert_event,
+)
 
 LOGO_PATH = Path(__file__).parent / "assets" / "logo.jpg"
 
@@ -17,6 +30,80 @@ def get_logo_base64() -> str:
 
 LOGO_B64 = get_logo_base64()
 
+
+def build_ics_content(ev: dict) -> str:
+    """Gera conteúdo .ics (iCalendar) para exportar o treino."""
+    try:
+        dt_start = datetime.strptime(f"{ev.get('date')} {ev.get('time', '19:30')}", "%Y-%m-%d %H:%M")
+    except Exception:
+        dt_start = datetime.now()
+    dt_end = dt_start + timedelta(hours=1, minutes=30)
+
+    uid = f"{ev.get('id', uuid.uuid4().hex[:8])}@runwithpleasure"
+    summary = ev.get("title", "Treino Run With Pleasure").replace("\n", " ")
+    location = (ev.get("location") or "A definir").replace("\n", " ")
+    desc_parts = [
+        f"Categoria: {ev.get('type', 'Treino')}",
+        f"Distância: {ev.get('distance') or 'Livre'}",
+        f"Ritmo: {ev.get('pace') or 'Todos os ritmos'}",
+    ]
+    if ev.get("leader"):
+        desc_parts.append(f"Pacer/Líder: {ev['leader']}")
+    if ev.get("maps_url"):
+        desc_parts.append(f"Mapa: {ev['maps_url']}")
+    if ev.get("route_url"):
+        desc_parts.append(f"Percurso: {ev['route_url']}")
+    if ev.get("description"):
+        desc_parts.append(f"Notas: {ev['description']}")
+    description = "\\n".join(desc_parts)
+
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Run With Pleasure//PT",
+        "BEGIN:VEVENT",
+        f"UID:{uid}",
+        f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
+        f"DTSTART:{dt_start.strftime('%Y%m%dT%H%M%S')}",
+        f"DTEND:{dt_end.strftime('%Y%m%dT%H%M%S')}",
+        f"SUMMARY:{summary}",
+        f"LOCATION:{location}",
+        f"DESCRIPTION:{description}",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    return "\r\n".join(lines)
+
+
+def build_whatsapp_message(ev: dict) -> str:
+    """Gera mensagem formatada pronta a colar no WhatsApp."""
+    status_emoji = {"Confirmado": "✅", "Alterado": "⚠️", "Cancelado": "❌"}.get(
+        ev.get("status", "Confirmado"), "✅"
+    )
+    lines = [
+        f"🏃 *RUN WITH PLEASURE — {ev.get('title', 'Treino')}*",
+        f"{status_emoji} *Estado:* {ev.get('status', 'Confirmado')}",
+        f"📅 *Data:* {ev.get('date', 'A definir')} às {ev.get('time', '19:30')}",
+        f"📍 *Local:* {ev.get('location') or 'A definir'}",
+    ]
+    if ev.get("distance"):
+        lines.append(f"📏 *Distância:* {ev['distance']}")
+    if ev.get("pace"):
+        lines.append(f"⚡ *Ritmo:* {ev['pace']}")
+    if ev.get("leader"):
+        lines.append(f"🚩 *Pacer/Líder:* {ev['leader']}")
+    if ev.get("maps_url"):
+        lines.append(f"🗺️ *Mapa:* {ev['maps_url']}")
+    if ev.get("route_url"):
+        lines.append(f"🧭 *Percurso:* {ev['route_url']}")
+    if ev.get("description"):
+        lines.append(f"ℹ️ *Notas:* {ev['description']}")
+
+    participants = ev.get("participants", [])
+    lines.append(f"🙌 *Confirmados:* {len(participants)}")
+    return "\n".join(lines)
+
+
 # -------------------------------------------------------------
 # 1. Configuração da Página
 # -------------------------------------------------------------
@@ -24,7 +111,7 @@ st.set_page_config(
     page_title="RUN WITH PLEASURE",
     page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🏃",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed",
 )
 
 # -------------------------------------------------------------
@@ -32,7 +119,6 @@ st.set_page_config(
 # -------------------------------------------------------------
 CUSTOM_CSS = """
 <style>
-    /* Esconder o menu de 3 pontos superior e rodapé da plataforma */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
@@ -40,8 +126,7 @@ CUSTOM_CSS = """
     div[data-testid="stToolbar"] {visibility: hidden; height: 0px;}
     div[data-testid="stDecoration"] {visibility: hidden; height: 0px;}
     div[data-testid="stStatusWidget"] {visibility: hidden;}
-    
-    /* Tipografia e espaçamento elegante */
+
     .hero-container {
         background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
         border-radius: 14px;
@@ -96,10 +181,18 @@ CUSTOM_CSS = """
     .card-badge {
         font-size: 0.75rem;
         font-weight: 700;
-        padding: 3px 9px;
+        padding: 3px 10px;
         border-radius: 9999px;
         display: inline-block;
+        margin-right: 6px;
         margin-bottom: 6px;
+    }
+    .next-highlight {
+        background: linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 100%);
+        border: 1px solid #FDBA74;
+        border-radius: 12px;
+        padding: 16px 20px;
+        margin-bottom: 18px;
     }
 </style>
 """
@@ -108,7 +201,6 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 # -------------------------------------------------------------
 # 3. Gestão de Segurança & Acesso Admin
 # -------------------------------------------------------------
-# Obter PIN configurado via Secrets ou valor padrão
 try:
     DEFAULT_ADMIN_PIN = str(st.secrets.get("ADMIN_PIN", "1234"))
 except Exception:
@@ -117,7 +209,6 @@ except Exception:
 if "is_admin" not in st.session_state:
     st.session_state["is_admin"] = False
 
-# Sidebar para Autenticação / Modo Admin
 with st.sidebar:
     if LOGO_PATH.exists():
         st.image(str(LOGO_PATH), width=140)
@@ -137,6 +228,7 @@ with st.sidebar:
         if st.button("Sair da Administração", use_container_width=True):
             st.session_state["is_admin"] = False
             st.session_state.pop("editing_event_id", None)
+            st.session_state.pop("confirm_delete_id", None)
             st.rerun()
     st.divider()
     st.caption("RUN WITH PLEASURE • Comunidade de Treinos")
@@ -147,14 +239,20 @@ with st.sidebar:
 events = load_events()
 polls = load_polls()
 
+today_str = date.today().strftime("%Y-%m-%d")
+upcoming_events = sorted(
+    [e for e in events if e.get("date", "") >= today_str],
+    key=lambda x: (x.get("date", ""), x.get("time", "")),
+)
+past_events = sorted(
+    [e for e in events if e.get("date", "") < today_str],
+    key=lambda x: (x.get("date", ""), x.get("time", "")),
+    reverse=True,
+)
+
 # -------------------------------------------------------------
 # 5. Topo / Hero Banner
 # -------------------------------------------------------------
-total_events = len(events)
-total_polls = len(polls)
-today_str = date.today().strftime("%Y-%m-%d")
-upcoming_events = [e for e in events if e.get("date", "") >= today_str]
-
 logo_img_html = (
     f'<img src="data:image/jpeg;base64,{LOGO_B64}" alt="Run With Pleasure Logo" class="hero-logo" />'
     if LOGO_B64
@@ -177,7 +275,7 @@ hero_html = f"""
                 <div class="metric-lbl">Próximos Treinos</div>
             </div>
             <div class="metric-badge">
-                <div class="metric-val">{total_polls}</div>
+                <div class="metric-val">{len(polls)}</div>
                 <div class="metric-lbl">Votações</div>
             </div>
         </div>
@@ -187,7 +285,176 @@ hero_html = f"""
 st.markdown(hero_html, unsafe_allow_html=True)
 
 if st.session_state["is_admin"]:
-    st.info("🛠️ **Modo Organizador Ativo**: Pode adicionar, editar ou remover eventos e gerir votações.")
+    st.info("🛠️ **Modo Organizador Ativo**: Pode adicionar, editar, duplicar ou remover eventos e gerir votações.")
+
+
+def render_event_card(ev: dict, is_past: bool = False):
+    """Renderiza o cartão completo de um evento com RSVP, links, partilha e ações de admin."""
+    ev_id = ev["id"]
+    ev_type = ev.get("type", "Treino Semanal")
+    ev_status = ev.get("status", "Confirmado")
+
+    type_colors = {
+        "Treino Semanal": ("#E0F2FE", "#0369A1"),
+        "Treino Longo": ("#FFEDD5", "#C2410C"),
+        "Prova / Competição": ("#FEE2E2", "#B91C1C"),
+        "Convívio": ("#DCFCE7", "#15803D"),
+    }
+    bg_color, text_color = type_colors.get(ev_type, ("#E0F2FE", "#0369A1"))
+
+    status_colors = {
+        "Confirmado": ("#DCFCE7", "#15803D"),
+        "Alterado": ("#FEF3C7", "#B45309"),
+        "Cancelado": ("#FEE2E2", "#B91C1C"),
+    }
+    st_bg, st_txt = status_colors.get(ev_status, ("#DCFCE7", "#15803D"))
+
+    with st.container(border=True):
+        head_col, action_col = st.columns([3.2, 1.3] if st.session_state["is_admin"] else [1, 0.01])
+
+        with head_col:
+            st.markdown(
+                f'<span class="card-badge" style="background-color: {bg_color}; color: {text_color};">{ev_type}</span>'
+                f'<span class="card-badge" style="background-color: {st_bg}; color: {st_txt};">{ev_status}</span>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(f"### {ev.get('title', 'Treino')}")
+
+        if st.session_state["is_admin"]:
+            with action_col:
+                b_edit, b_dup, b_del = st.columns(3)
+                with b_edit:
+                    if st.button("✏️", key=f"edit_ev_{ev_id}", help="Editar treino"):
+                        st.session_state["editing_event_id"] = ev_id
+                        st.session_state.pop("confirm_delete_id", None)
+                        st.rerun()
+                with b_dup:
+                    if st.button("📋", key=f"dup_ev_{ev_id}", help="Duplicar treino (+7 dias)"):
+                        try:
+                            new_date = (datetime.strptime(ev["date"], "%Y-%m-%d").date() + timedelta(days=7)).strftime(
+                                "%Y-%m-%d"
+                            )
+                        except Exception:
+                            new_date = date.today().strftime("%Y-%m-%d")
+                        dup_item = dict(ev)
+                        dup_item.pop("id", None)
+                        dup_item["date"] = new_date
+                        dup_item["participants"] = []
+                        dup_item["status"] = "Confirmado"
+                        upsert_event(dup_item)
+                        st.success(f"Treino duplicado para {new_date}!")
+                        st.rerun()
+                with b_del:
+                    if st.button("🗑️", key=f"del_ev_{ev_id}", help="Eliminar treino"):
+                        st.session_state["confirm_delete_id"] = ev_id
+                        st.rerun()
+
+        # Confirmação segura ao eliminar
+        if st.session_state["is_admin"] and st.session_state.get("confirm_delete_id") == ev_id:
+            st.warning(f"Tem a certeza que deseja eliminar **{ev.get('title')}**?")
+            c_yes, c_no = st.columns(2)
+            with c_yes:
+                if st.button("Sim, eliminar", key=f"confirm_del_yes_{ev_id}", type="primary", use_container_width=True):
+                    delete_event(ev_id)
+                    st.session_state.pop("confirm_delete_id", None)
+                    if st.session_state.get("editing_event_id") == ev_id:
+                        st.session_state.pop("editing_event_id", None)
+                    st.success("Evento removido.")
+                    st.rerun()
+            with c_no:
+                if st.button("Cancelar", key=f"confirm_del_no_{ev_id}", use_container_width=True):
+                    st.session_state.pop("confirm_delete_id", None)
+                    st.rerun()
+
+        # Informações estruturadas
+        info_c1, info_c2, info_c3, info_c4 = st.columns(4)
+        with info_c1:
+            st.markdown(f"📅 **Data & Hora:**\n{ev.get('date') or 'A definir'} às {ev.get('time') or '19:30'}")
+        with info_c2:
+            st.markdown(f"📍 **Local:**\n{ev.get('location') or 'A definir'}")
+        with info_c3:
+            st.markdown(f"📏 **Distância:**\n{ev.get('distance') or 'Livre'}")
+        with info_c4:
+            st.markdown(f"⚡ **Ritmo / Nível:**\n{ev.get('pace') or 'Todos os ritmos'}")
+
+        if ev.get("leader"):
+            st.caption(f"🚩 **Pacer / Líder:** {ev['leader']}")
+
+        if ev.get("description"):
+            st.markdown(f"ℹ️ **Notas:** {ev['description']}")
+
+        # Botões de links e partilha rápida
+        link_cols = st.columns(4)
+        with link_cols[0]:
+            if ev.get("maps_url"):
+                st.link_button("🗺️ Ver no Mapa", ev["maps_url"], use_container_width=True)
+        with link_cols[1]:
+            if ev.get("route_url"):
+                st.link_button("🧭 Ver Percurso", ev["route_url"], use_container_width=True)
+        with link_cols[2]:
+            st.download_button(
+                "📆 Calendário (.ics)",
+                data=build_ics_content(ev),
+                file_name=f"treino_{ev.get('date', 'rwp')}_{ev_id}.ics",
+                mime="text/calendar",
+                key=f"ics_{ev_id}",
+                use_container_width=True,
+            )
+        with link_cols[3]:
+            with st.popover("📲 WhatsApp", use_container_width=True):
+                st.caption("Copie a mensagem abaixo para o grupo:")
+                st.code(build_whatsapp_message(ev), language=None)
+
+        # Secção RSVP ("Eu vou!")
+        participants = ev.get("participants", [])
+        max_p = ev.get("max_participants", 0)
+        count_label = f"{len(participants)}/{max_p}" if max_p > 0 else f"{len(participants)}"
+
+        st.divider()
+        rsvp_header = f"🙌 **Confirmados ({count_label})**"
+        if max_p > 0 and len(participants) >= max_p:
+            rsvp_header += " — *Vagas esgotadas*"
+        st.markdown(rsvp_header)
+
+        if participants:
+            badges = []
+            for p in participants:
+                pace_txt = f" ({p['pace']})" if p.get("pace") else ""
+                badges.append(f"• **{p['name']}**{pace_txt}")
+            st.markdown(" &nbsp;&nbsp; ".join(badges))
+        else:
+            st.caption("Ainda sem confirmações. Seja o primeiro!")
+
+        if not is_past and ev_status != "Cancelado":
+            with st.expander("✋ Eu vou! (Confirmar presença)"):
+                with st.form(f"rsvp_form_{ev_id}", clear_on_submit=True):
+                    rc1, rc2, rc3 = st.columns([1.6, 1.2, 1])
+                    with rc1:
+                        rsvp_name = st.text_input("O seu nome:", placeholder="ex: João Silva", key=f"rsvp_name_{ev_id}")
+                    with rc2:
+                        rsvp_pace = st.text_input("Ritmo desejado (opcional):", placeholder="ex: 5:30/km", key=f"rsvp_pace_{ev_id}")
+                    with rc3:
+                        st.write("")
+                        rsvp_sub = st.form_submit_button("Confirmar", type="primary", use_container_width=True)
+                    if rsvp_sub:
+                        ok, msg = add_participant(ev_id, rsvp_name, rsvp_pace)
+                        if ok:
+                            st.success(msg)
+                            st.rerun()
+                        else:
+                            st.error(msg)
+
+                if participants:
+                    rem_name = st.selectbox(
+                        "Remover presença:",
+                        [""] + [p["name"] for p in participants],
+                        key=f"rem_sel_{ev_id}",
+                    )
+                    if rem_name and st.button("Cancelar minha presença", key=f"rem_btn_{ev_id}"):
+                        if remove_participant(ev_id, rem_name):
+                            st.info(f"Presença de {rem_name} removida.")
+                            st.rerun()
+
 
 # -------------------------------------------------------------
 # 6. Abas Principais
@@ -198,87 +465,79 @@ tab_events, tab_polls = st.tabs(["📅 Eventos & Treinos", "🗳️ Votações"]
 # ABA 1: EVENTOS & TREINOS
 # =============================================================
 with tab_events:
-    # Se for admin, dividimos o ecrã para mostrar formulário de gestão
     if st.session_state["is_admin"]:
-        col_list, col_form = st.columns([1.5, 1.1], gap="large")
+        col_list, col_form = st.columns([1.55, 1.05], gap="large")
     else:
         col_list = st.container()
         col_form = None
 
     with col_list:
-        sub_col1, sub_col2 = st.columns([2, 1])
-        with sub_col1:
-            st.subheader("📋 Calendário de Treinos")
-        with sub_col2:
-            filter_type = st.selectbox(
-                "Filtrar:",
-                ["Todos", "Treino Semanal", "Treino Longo", "Prova / Competição", "Convívio"],
-                key="filter_type_select",
-                label_visibility="collapsed"
+        # Destaque do Próximo Treino
+        if upcoming_events:
+            nxt = upcoming_events[0]
+            nxt_count = len(nxt.get("participants", []))
+            st.markdown(
+                f"""
+                <div class="next-highlight">
+                    <div style="font-size:0.8rem; font-weight:700; color:#C2410C; text-transform:uppercase; letter-spacing:0.5px;">
+                        🔥 Próximo Treino em Destaque
+                    </div>
+                    <div style="font-size:1.25rem; font-weight:800; color:#1E293B; margin:4px 0;">
+                        {nxt.get('title')} — {nxt.get('date')} às {nxt.get('time')}
+                    </div>
+                    <div style="font-size:0.9rem; color:#475569;">
+                        📍 {nxt.get('location') or 'A definir'} &nbsp;|&nbsp;
+                        📏 {nxt.get('distance') or 'Livre'} &nbsp;|&nbsp;
+                        🙌 {nxt_count} confirmado(s)
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
 
-        filtered_events = events
-        if filter_type != "Todos":
-            filtered_events = [e for e in events if e.get("type") == filter_type]
+        # Barra de pesquisa + filtro por categoria
+        f_col1, f_col2 = st.columns([1.6, 1])
+        with f_col1:
+            search_query = st.text_input(
+                "Pesquisar:",
+                placeholder="🔍 Pesquisar por título ou local...",
+                label_visibility="collapsed",
+                key="search_events_input",
+            ).strip().lower()
+        with f_col2:
+            filter_type = st.selectbox(
+                "Filtrar:",
+                ["Todos"] + EVENT_TYPES,
+                key="filter_type_select",
+                label_visibility="collapsed",
+            )
 
-        # Ordenar cronologicamente
-        filtered_events = sorted(filtered_events, key=lambda x: (x.get("date", ""), x.get("time", "")))
+        def _matches_filters(ev: dict) -> bool:
+            if filter_type != "Todos" and ev.get("type") != filter_type:
+                return False
+            if search_query:
+                haystack = f"{ev.get('title', '')} {ev.get('location', '')} {ev.get('leader', '')}".lower()
+                if search_query not in haystack:
+                    return False
+            return True
 
-        if not filtered_events:
-            st.info("Não existem treinos agendados para este filtro.")
-        else:
-            for ev in filtered_events:
-                with st.container(border=True):
-                    head_col, action_col = st.columns([3, 1] if st.session_state["is_admin"] else [1, 0.01])
-                    
-                    # Definir cores do crachá
-                    ev_type = ev.get("type", "Treino Semanal")
-                    bg_color, text_color = "#E0F2FE", "#0369A1"
-                    if ev_type == "Treino Longo":
-                        bg_color, text_color = "#FFEDD5", "#C2410C"
-                    elif ev_type == "Prova / Competição":
-                        bg_color, text_color = "#FEE2E2", "#B91C1C"
-                    elif ev_type == "Convívio":
-                        bg_color, text_color = "#DCFCE7", "#15803D"
+        sub_upcoming, sub_past = st.tabs([f"🗓️ Próximos ({len(upcoming_events)})", f"📜 Histórico ({len(past_events)})"])
 
-                    with head_col:
-                        st.markdown(
-                            f'<span class="card-badge" style="background-color: {bg_color}; color: {text_color};">{ev_type}</span>',
-                            unsafe_allow_html=True
-                        )
-                        st.markdown(f"### {ev.get('title', 'Treino')}")
+        with sub_upcoming:
+            filtered_upcoming = [e for e in upcoming_events if _matches_filters(e)]
+            if not filtered_upcoming:
+                st.info("Não existem próximos treinos para este filtro.")
+            else:
+                for ev in filtered_upcoming:
+                    render_event_card(ev, is_past=False)
 
-                    # Ações apenas visíveis para o Administrador
-                    if st.session_state["is_admin"]:
-                        with action_col:
-                            b_edit, b_del = st.columns(2)
-                            with b_edit:
-                                if st.button("✏️", key=f"edit_ev_{ev['id']}", help="Editar treino"):
-                                    st.session_state["editing_event_id"] = ev["id"]
-                                    st.rerun()
-                            with b_del:
-                                if st.button("🗑️", key=f"del_ev_{ev['id']}", help="Eliminar treino"):
-                                    events = [e for e in events if e["id"] != ev["id"]]
-                                    save_events(events)
-                                    if st.session_state.get("editing_event_id") == ev["id"]:
-                                        st.session_state.pop("editing_event_id", None)
-                                    st.success("Evento removido.")
-                                    st.rerun()
-
-                    # Informações do treino em colunas organizadas
-                    info_col1, info_col2, info_col3 = st.columns(3)
-                    with info_col1:
-                        st.markdown(f"📅 **Data & Hora:**\n{ev.get('date')} às {ev.get('time')}")
-                    with info_col2:
-                        location = ev.get("location") or "A definir"
-                        st.markdown(f"📍 **Local de Encontro:**\n{location}")
-                    with info_col3:
-                        dist = ev.get("distance") or "Livre"
-                        st.markdown(f"📏 **Distância Estimada:**\n{dist}")
-
-                    if ev.get("description"):
-                        st.divider()
-                        st.markdown(f"ℹ️ **Notas:** {ev['description']}")
+        with sub_past:
+            filtered_past = [e for e in past_events if _matches_filters(e)]
+            if not filtered_past:
+                st.info("Sem treinos anteriores registados para este filtro.")
+            else:
+                for ev in filtered_past:
+                    render_event_card(ev, is_past=True)
 
     # Formulário de Criação/Edição (exibido apenas se Admin)
     if col_form:
@@ -294,20 +553,42 @@ with tab_events:
                     st.subheader("➕ Criar Novo Treino / Evento")
 
                 with st.form("admin_event_form", clear_on_submit=False):
-                    title = st.text_input("Nome do Evento / Treino:", value=event_to_edit["title"] if event_to_edit else "")
-                    
-                    types_list = ["Treino Semanal", "Treino Longo", "Prova / Competição", "Convívio"]
-                    type_idx = types_list.index(event_to_edit["type"]) if event_to_edit and event_to_edit.get("type") in types_list else 0
-                    selected_type = st.selectbox("Categoria:", types_list, index=type_idx)
+                    title = st.text_input(
+                        "Nome do Evento / Treino:",
+                        value=event_to_edit["title"] if event_to_edit else "",
+                    )
 
-                    # Datas
+                    c_cat, c_st = st.columns(2)
+                    with c_cat:
+                        type_idx = (
+                            EVENT_TYPES.index(event_to_edit["type"])
+                            if event_to_edit and event_to_edit.get("type") in EVENT_TYPES
+                            else 0
+                        )
+                        selected_type = st.selectbox("Categoria:", EVENT_TYPES, index=type_idx)
+                    with c_st:
+                        st_idx = (
+                            EVENT_STATUSES.index(event_to_edit["status"])
+                            if event_to_edit and event_to_edit.get("status") in EVENT_STATUSES
+                            else 0
+                        )
+                        selected_status = st.selectbox("Estado:", EVENT_STATUSES, index=st_idx)
+
                     try:
-                        def_date = datetime.strptime(event_to_edit["date"], "%Y-%m-%d").date() if event_to_edit else date.today()
+                        def_date = (
+                            datetime.strptime(event_to_edit["date"], "%Y-%m-%d").date()
+                            if event_to_edit
+                            else date.today()
+                        )
                     except Exception:
                         def_date = date.today()
 
                     try:
-                        def_time = datetime.strptime(event_to_edit["time"], "%H:%M").time() if event_to_edit else time(19, 30)
+                        def_time = (
+                            datetime.strptime(event_to_edit["time"], "%H:%M").time()
+                            if event_to_edit
+                            else time(19, 30)
+                        )
                     except Exception:
                         def_time = time(19, 30)
 
@@ -317,9 +598,50 @@ with tab_events:
                     with c_t:
                         ev_time = st.time_input("Hora:", value=def_time)
 
-                    location = st.text_input("Local de Encontro:", value=event_to_edit.get("location", "") if event_to_edit else "")
-                    distance = st.text_input("Distância / Ritmo (ex: 12 km - 5:30/km):", value=event_to_edit.get("distance", "") if event_to_edit else "")
-                    description = st.text_area("Observações importantes:", value=event_to_edit.get("description", "") if event_to_edit else "")
+                    location = st.text_input(
+                        "Local de Encontro:",
+                        value=event_to_edit.get("location", "") if event_to_edit else "",
+                    )
+                    maps_url = st.text_input(
+                        "Link Google Maps (opcional):",
+                        value=event_to_edit.get("maps_url", "") if event_to_edit else "",
+                        placeholder="https://maps.google.com/...",
+                    )
+                    route_url = st.text_input(
+                        "Link Percurso Strava/Komoot/GPX (opcional):",
+                        value=event_to_edit.get("route_url", "") if event_to_edit else "",
+                        placeholder="https://www.strava.com/routes/...",
+                    )
+
+                    c_dist, c_pace = st.columns(2)
+                    with c_dist:
+                        distance = st.text_input(
+                            "Distância (ex: 10 km):",
+                            value=event_to_edit.get("distance", "") if event_to_edit else "",
+                        )
+                    with c_pace:
+                        cur_pace = event_to_edit.get("pace", "Todos os ritmos") if event_to_edit else "Todos os ritmos"
+                        pace_idx = PACE_OPTIONS.index(cur_pace) if cur_pace in PACE_OPTIONS else 0
+                        pace = st.selectbox("Ritmo / Nível:", PACE_OPTIONS, index=pace_idx)
+
+                    c_lead, c_max = st.columns(2)
+                    with c_lead:
+                        leader = st.text_input(
+                            "Pacer / Líder (opcional):",
+                            value=event_to_edit.get("leader", "") if event_to_edit else "",
+                        )
+                    with c_max:
+                        max_participants = st.number_input(
+                            "Limite de vagas (0 = ilimitado):",
+                            min_value=0,
+                            step=1,
+                            value=int(event_to_edit.get("max_participants", 0)) if event_to_edit else 0,
+                        )
+
+                    description = st.text_area(
+                        "Observações importantes:",
+                        value=event_to_edit.get("description", "") if event_to_edit else "",
+                    )
 
                     btn_text = "💾 Salvar Alterações" if event_to_edit else "🚀 Publicar Evento"
                     submitted = st.form_submit_button(btn_text, use_container_width=True, type="primary")
@@ -328,23 +650,26 @@ with tab_events:
                         if not title.strip():
                             st.error("O título do evento é obrigatório.")
                         else:
-                            updated_item = {
-                                "id": event_to_edit["id"] if event_to_edit else str(uuid.uuid4())[:8],
+                            payload = {
                                 "title": title.strip(),
                                 "type": selected_type,
+                                "status": selected_status,
                                 "date": ev_date.strftime("%Y-%m-%d"),
                                 "time": ev_time.strftime("%H:%M"),
                                 "location": location.strip(),
+                                "maps_url": maps_url.strip(),
+                                "route_url": route_url.strip(),
                                 "distance": distance.strip(),
-                                "description": description.strip()
+                                "pace": pace,
+                                "leader": leader.strip(),
+                                "max_participants": int(max_participants),
+                                "description": description.strip(),
                             }
                             if event_to_edit:
-                                events = [updated_item if e["id"] == event_to_edit["id"] else e for e in events]
+                                payload["id"] = event_to_edit["id"]
                                 st.session_state.pop("editing_event_id", None)
-                            else:
-                                events.append(updated_item)
-                            
-                            save_events(events)
+
+                            upsert_event(payload)
                             st.success("Guardado com sucesso!")
                             st.rerun()
 
@@ -376,7 +701,7 @@ with tab_polls:
                     with p_head:
                         st.markdown(f"#### ❓ {poll.get('question')}")
                         st.caption(f"Aberta em: {poll.get('created_at', 'N/D')}")
-                    
+
                     if st.session_state["is_admin"]:
                         with p_del:
                             if st.button("🗑️ Fechar", key=f"del_poll_btn_{poll['id']}", help="Remover votação"):
@@ -394,7 +719,7 @@ with tab_polls:
                         options=range(len(options)),
                         format_func=lambda i: options[i]["text"],
                         key=f"vote_radio_{poll['id']}",
-                        label_visibility="collapsed"
+                        label_visibility="collapsed",
                     )
 
                     if st.button("Confirmar Voto", key=f"submit_vote_{poll['id']}", type="primary"):
@@ -407,16 +732,14 @@ with tab_polls:
                     st.caption(f"📊 **Resultados em Tempo Real** ({total_votes} votos registados)")
 
                     if total_votes > 0:
-                        df_chart = pd.DataFrame([
-                            {"Opção": o["text"], "Votos": o.get("votes", 0)}
-                            for o in options
-                        ])
+                        df_chart = pd.DataFrame(
+                            [{"Opção": o["text"], "Votos": o.get("votes", 0)} for o in options]
+                        )
                         st.bar_chart(df_chart.set_index("Opção"))
                     else:
                         for opt in options:
                             st.write(f"- {opt['text']}: 0 votos")
 
-    # Criação de Novas Votações (apenas Admin)
     if col_poll_form:
         with col_poll_form:
             with st.container(border=True):
@@ -428,7 +751,7 @@ with tab_polls:
                     poll_opts_raw = st.text_area(
                         "Opções de resposta (uma por linha):",
                         placeholder="Marginal\nParque da Cidade\nFoz do Douro",
-                        height=120
+                        height=120,
                     )
                     submit_poll = st.form_submit_button("🚀 Abrir Votação", use_container_width=True, type="primary")
 
@@ -446,7 +769,7 @@ with tab_polls:
                                 "question": clean_q,
                                 "options": [{"text": op, "votes": 0} for op in opts_list],
                                 "active": True,
-                                "created_at": date.today().strftime("%Y-%m-%d")
+                                "created_at": date.today().strftime("%Y-%m-%d"),
                             }
                             polls.append(new_poll)
                             save_polls(polls)
