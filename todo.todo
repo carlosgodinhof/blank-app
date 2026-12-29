@@ -8,9 +8,9 @@
 
 ## 2. Evolução dos Atletas (Simples e Motivador)
 - [x] Registo rápido pós-treino ("Como correu?"): aba `📈 Evolução` com distância, ritmo e sensação.
-- [ ] Perfil / Resumo do Atleta (sem login complexo, por nome): filtro individual na aba Evolução com km no mês e sequência de fins de semana seguidos ("streak").
-- [ ] Marcos e Conquistas da Comunidade: crachás simples e divertidos (ex: "1º Treino", "50 km", "100 km").
-- [ ] Desafio Mensal Coletivo: barra de progresso com meta de km do mês do grupo.
+- [x] Perfil / Resumo do Atleta (sem login complexo, por nome): filtro individual na aba Evolução com km no mês e histórico.
+- [x] Marcos e Conquistas da Comunidade: crachás simples e divertidos (ex: "1º Treino", "5+ Treinos", "50 km na Barra", "100+ km").
+- [x] Desafio Mensal Coletivo: barra de progresso com meta de km do mês do grupo.
 
 ## 3. Dinamização da Comunidade
 - [x] Mural de Fotos / Memórias: link para álbum partilhado (`photos_url`) no cartão do evento e WhatsApp.
