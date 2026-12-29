@@ -40,3 +40,8 @@ create table if not exists run_logs (
     notes text default '',
     created_at text default ''
 );
+
+-- Permitir leitura e escrita com a chave pública (anon/publishable)
+alter table events disable row level security;
+alter table polls disable row level security;
+alter table run_logs disable row level security;
