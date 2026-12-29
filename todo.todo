@@ -1,24 +1,23 @@
-# RUN WITH PLEASURE — Roadmap & Ideias de Evolução
+# BARRA OCEAN RUNNERS — Roadmap & Ideias de Evolução
 # Foco: Simplicidade | Foco nos Atletas | Dinamização da Comunidade
 
-## 1. "Missa ao Domingo" (Praia da Barra) — Experiência Dedicada
-- [ ] Grupos por Ritmo/Distância no mesmo evento: permitir que no RSVP cada atleta escolha o seu subgrupo (ex: 5 km Caminhada/Iniciante, 10 km @ 5:45/km, 15 km @ 5:15/km) para ninguém correr sozinho.
-- [ ] Ponto de Encontro fixo com 1 clique: botão pré-preenchido para a Praia da Barra (Farol / Paredão) nos treinos de domingo.
-- [ ] "Café pós-treino": campo opcional no evento para indicar o local de convívio/café depois da corrida.
+## 1. "Missa ao Domingo" & Sábados na Praia da Barra
+- [x] Grupos por Ritmo/Distância no mesmo evento: RSVP com seleção de subgrupo/ritmo e agrupamento visual no cartão.
+- [x] Ponto de Encontro fixo pré-preenchido: "Estacionamento à entrada da Praia da Barra".
+- [x] "Café pós-treino": campo opcional no evento e na mensagem de WhatsApp.
 
 ## 2. Evolução dos Atletas (Simples e Motivador)
-- [ ] Registo rápido pós-treino ("Como correu?"): formulário simples para o atleta registar distância feita, tempo/ritmo e sensação (ex: Fácil / Bom / Duro).
-- [ ] Perfil / Resumo do Atleta (sem login complexo, por nome): total de treinos no mês, km acumulados e sequência de domingos seguidos ("streak").
-- [ ] Marcos e Conquistas da Comunidade: crachás simples e divertidos (ex: "1º Treino", "5 Missas Seguidas", "100 km no Mês").
-- [ ] Gráfico de evolução pessoal e do grupo: km totais da comunidade por mês para celebrar objetivos coletivos.
+- [x] Registo rápido pós-treino ("Como correu?"): aba `📈 Evolução` com distância, ritmo e sensação.
+- [ ] Perfil / Resumo do Atleta (sem login complexo, por nome): filtro individual na aba Evolução com km no mês e sequência de fins de semana seguidos ("streak").
+- [ ] Marcos e Conquistas da Comunidade: crachás simples e divertidos (ex: "1º Treino", "50 km", "100 km").
+- [ ] Desafio Mensal Coletivo: barra de progresso com meta de km do mês do grupo.
 
 ## 3. Dinamização da Comunidade
-- [ ] Mural de Fotos / Memórias: link ou galeria simples do álbum partilhado (Google Photos / Drive) de cada domingo.
-- [ ] Desafios Mensais do Grupo: ex. "Desafio 50 km em Janeiro" ou "4 Domingos na Barra" com barra de progresso coletiva.
+- [x] Mural de Fotos / Memórias: link para álbum partilhado (`photos_url`) no cartão do evento e WhatsApp.
 - [ ] "Anfitrião / Pacer da Semana": destaque para quem guia cada ritmo, incentivando rotatividade e entreajuda.
 - [ ] Votações rápidas temáticas: escolher o percurso de domingo, jantar de grupo ou próxima prova oficial da equipa.
 
 ## 4. Simplicidade & Organização
-- [ ] Lembrete automático / Partilha rápida no WhatsApp: já implementado; evoluir com resumo semanal ("Esta semana na Run With Pleasure").
-- [ ] Lista de Provas Alvo: calendário partilhado onde os atletas marcam a que provas vão (ex: Meia Maratona, São Silvestre) para combinarem boleias e treinos de preparação.
-- [ ] Base de dados persistente (Supabase ou Google Sheets): migrar os ficheiros `data/*.json` quando o grupo crescer, para nunca perder histórico nem registos de evolução no Streamlit Cloud.
+- [x] Partilha rápida no WhatsApp e exportação `.ics` para calendário.
+- [ ] Lista de Provas Alvo: vista/filtro dedicado para provas com indicação de quem vai para combinar boleias.
+- [ ] Base de dados persistente (Supabase ou Google Sheets): migrar os ficheiros `data/*.json` quando o grupo crescer, para nunca perder histórico no Streamlit Cloud.
