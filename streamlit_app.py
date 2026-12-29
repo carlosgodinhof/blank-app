@@ -122,7 +122,6 @@ CUSTOM_CSS = """
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     .stDeployButton {display: none !important;}
-    div[data-testid="stToolbar"] {visibility: hidden; height: 0px;}
     div[data-testid="stDecoration"] {visibility: hidden; height: 0px;}
     div[data-testid="stStatusWidget"] {visibility: hidden;}
 
@@ -774,3 +773,22 @@ with tab_polls:
                             save_polls(polls)
                             st.success("Votação publicada com sucesso!")
                             st.rerun()
+
+# Acesso rápido ao modo organizador no rodapé (caso a barra lateral esteja recolhida)
+st.divider()
+if not st.session_state["is_admin"]:
+    with st.expander("🔐 Acesso de Organizador"):
+        pin_footer = st.text_input("PIN de Administrador:", type="password", key="admin_pin_footer")
+        if st.button("Entrar como Organizador", key="btn_admin_footer", type="primary"):
+            if pin_footer.strip() == DEFAULT_ADMIN_PIN:
+                st.session_state["is_admin"] = True
+                st.success("Acesso de Organizador concedido!")
+                st.rerun()
+            else:
+                st.error("PIN incorreto.")
+else:
+    if st.button("Sair do Modo Organizador", key="btn_logout_footer"):
+        st.session_state["is_admin"] = False
+        st.session_state.pop("editing_event_id", None)
+        st.session_state.pop("confirm_delete_id", None)
+        st.rerun()
