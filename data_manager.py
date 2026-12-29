@@ -141,49 +141,8 @@ def normalize_event(ev: dict) -> dict:
 def load_events() -> list[dict]:
     ensure_data_dir()
     if not os.path.exists(EVENTS_FILE):
-        ts = now_timestamp()
-        initial_events = [
-            {
-                "id": "1",
-                "title": "Treino Noturno de Terça",
-                "type": "Treino Semanal",
-                "status": "Confirmado",
-                "date": "2026-09-22",
-                "time": "19:00",
-                "location": "Rossio - Aveiro",
-                "maps_url": "",
-                "route_url": "",
-                "distance": "8 km",
-                "pace": "Todos os ritmos",
-                "leader": "",
-                "max_participants": 0,
-                "participants": [],
-                "description": "Treino normal em local especial.",
-                "created_at": ts,
-                "updated_at": ts,
-            },
-            {
-                "id": "2",
-                "title": "Piquenique de Sábado",
-                "type": "Convívio",
-                "status": "Confirmado",
-                "date": "2026-09-26",
-                "time": "12:30",
-                "location": "Marginal Fluvial",
-                "maps_url": "",
-                "route_url": "",
-                "distance": "16 km",
-                "pace": "Ritmo confortável (Z2)",
-                "leader": "",
-                "max_participants": 0,
-                "participants": [],
-                "description": "Piquenique com a família e amigos, com direito a passeio de barco.",
-                "created_at": ts,
-                "updated_at": ts,
-            },
-        ]
-        save_events(initial_events)
-        return [normalize_event(e) for e in initial_events]
+        save_events([])
+        return []
     try:
         with open(EVENTS_FILE, "r", encoding="utf-8") as f:
             raw = json.load(f)
@@ -293,21 +252,8 @@ def remove_participant(event_id: str, name: str) -> bool:
 def load_polls() -> list[dict]:
     ensure_data_dir()
     if not os.path.exists(POLLS_FILE):
-        initial_polls = [
-            {
-                "id": "1",
-                "question": "Qual o melhor dia para o Treino Longo desta semana?",
-                "options": [
-                    {"text": "Sábado às 08:30", "votes": 4},
-                    {"text": "Domingo às 09:00", "votes": 7},
-                    {"text": "Domingo às 08:00", "votes": 2},
-                ],
-                "active": True,
-                "created_at": "2026-09-21",
-            }
-        ]
-        save_polls(initial_polls)
-        return initial_polls
+        save_polls([])
+        return []
     try:
         with open(POLLS_FILE, "r", encoding="utf-8") as f:
             raw = json.load(f)
