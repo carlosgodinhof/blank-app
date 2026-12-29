@@ -70,11 +70,27 @@ def render_polls_tab(polls: list[dict]):
                 st.subheader("➕ Lançar Nova Votação")
                 st.caption("Crie uma sondagem para o grupo escolher horários, percursos ou pontos de encontro.")
 
+                t_c1, t_c2, t_c3 = st.columns(3)
+                if t_c1.button("🏖️ Percurso", use_container_width=True):
+                    st.session_state["poll_q_tpl"] = "Qual o percurso para a Missa ao Domingo?"
+                    st.session_state["poll_opts_tpl"] = "Paredão da Barra\nCosta Nova (ida e volta)\nMata da Gafanha"
+                if t_c2.button("🍽️ Jantar", use_container_width=True):
+                    st.session_state["poll_q_tpl"] = "Quando fazemos o próximo jantar de grupo?"
+                    st.session_state["poll_opts_tpl"] = "Sexta-feira\nSábado\nDomingo ao almoço"
+                if t_c3.button("🏁 Prova", use_container_width=True):
+                    st.session_state["poll_q_tpl"] = "Qual a próxima prova oficial da equipa?"
+                    st.session_state["poll_opts_tpl"] = "Meia Maratona de Aveiro\nCorrida da Praia da Barra\nSão Silvestre"
+
                 with st.form("admin_new_poll_form", clear_on_submit=True):
-                    poll_q = st.text_input("Pergunta da Votação:", placeholder="ex: Onde fazemos o treino de Sábado?")
+                    poll_q = st.text_input(
+                        "Pergunta da Votação:",
+                        value=st.session_state.get("poll_q_tpl", ""),
+                        placeholder="ex: Onde fazemos o treino de Sábado?",
+                    )
                     poll_opts_raw = st.text_area(
                         "Opções de resposta (uma por linha):",
-                        placeholder="Marginal\nParque da Cidade\nFoz do Douro",
+                        value=st.session_state.get("poll_opts_tpl", ""),
+                        placeholder="Paredão da Barra\nCosta Nova\nParque da Cidade",
                         height=120,
                     )
                     submit_poll = st.form_submit_button("🚀 Abrir Votação", use_container_width=True, type="primary")

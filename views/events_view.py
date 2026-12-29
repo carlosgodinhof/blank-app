@@ -101,7 +101,10 @@ def render_event_card(ev: dict, is_past: bool = False):
             st.markdown(f"⚡ **Ritmo / Nível:**\n{ev.get('pace') or 'Todos os ritmos'}")
 
         if ev.get("leader"):
-            st.caption(f"🚩 **Pacer / Líder:** {ev['leader']}")
+            st.markdown(
+                f'<span class="card-badge" style="background-color:#EDE9FE; color:#5B21B6;">🚩 Pacer / Anfitrião: {ev["leader"]}</span>',
+                unsafe_allow_html=True,
+            )
 
         if ev.get("coffee_spot"):
             st.caption(f"☕ **Café pós-treino:** {ev['coffee_spot']}")
@@ -244,8 +247,13 @@ def render_events_tab(events: list[dict], upcoming_events: list[dict], past_even
                     return False
             return True
 
-        sub_upcoming, sub_past = st.tabs(
-            [f"🗓️ Próximos ({len(upcoming_events)})", f"📜 Histórico ({len(past_events)})"]
+        races_events = [e for e in upcoming_events if e.get("type") == "Prova / Competição"]
+        sub_upcoming, sub_races, sub_past = st.tabs(
+            [
+                f"🗓️ Próximos ({len(upcoming_events)})",
+                f"🏁 Provas Alvo ({len(races_events)})",
+                f"📜 Histórico ({len(past_events)})",
+            ]
         )
 
         with sub_upcoming:
@@ -254,6 +262,14 @@ def render_events_tab(events: list[dict], upcoming_events: list[dict], past_even
                 st.info("Não existem próximos treinos para este filtro.")
             else:
                 for ev in filtered_upcoming:
+                    render_event_card(ev, is_past=False)
+
+        with sub_races:
+            filtered_races = [e for e in races_events if _matches_filters(e)]
+            if not filtered_races:
+                st.info("Sem provas alvo agendadas. Use o botão 'Eu vou!' nas provas para combinar boleias!")
+            else:
+                for ev in filtered_races:
                     render_event_card(ev, is_past=False)
 
         with sub_past:
