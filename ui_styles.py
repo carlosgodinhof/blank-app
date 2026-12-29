@@ -88,7 +88,7 @@ def get_logo_base64(logo_path: Path) -> str:
 
 def build_hero_html(logo_b64: str, upcoming_count: int, polls_count: int) -> str:
     logo_img_html = (
-        f'<img src="data:image/jpeg;base64,{logo_b64}" alt="Run With Pleasure Logo" class="hero-logo" />'
+        f'<img src="data:image/png;base64,{logo_b64}" alt="Barra Ocean Runners Logo" class="hero-logo" />'
         if logo_b64
         else ""
     )
@@ -98,8 +98,11 @@ def build_hero_html(logo_b64: str, upcoming_count: int, polls_count: int) -> str
             <div class="hero-brand">
                 {logo_img_html}
                 <div>
-                    <div class="hero-title">RUN WITH PLEASURE</div>
-                    <div class="hero-subtitle">Plataforma Oficial de Treinos Semanais, Eventos e Decisões de Grupo</div>
+                    <div class="hero-title">BARRA OCEAN RUNNERS</div>
+                    <div class="hero-subtitle">Run Club na Praia da Barra, Aveiro • Sábados 9h00 & Domingos 10h00</div>
+                    <div style="color: #CBD5E1; font-size: 0.85rem; margin-top: 4px;">
+                        📍 Estacionamento à entrada da Praia da Barra &nbsp;|&nbsp; Corremos juntos, treinamos, participamos em provas e, acima de tudo, desfrutamos do caminho.
+                    </div>
                 </div>
             </div>
             <div style="display: flex; gap: 12px;">

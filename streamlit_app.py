@@ -8,11 +8,11 @@ from views.events_view import render_events_tab
 from views.evolution_view import render_evolution_tab
 from views.polls_view import render_polls_tab
 
-LOGO_PATH = Path(__file__).parent / "assets" / "logo.jpg"
+LOGO_PATH = Path(__file__).parent / "assets" / "logo.png"
 LOGO_B64 = get_logo_base64(LOGO_PATH)
 
 st.set_page_config(
-    page_title="RUN WITH PLEASURE",
+    page_title="BARRA OCEAN RUNNERS",
     page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🏃",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -58,7 +58,9 @@ with st.sidebar:
         if st.button("Sair da Administração", use_container_width=True):
             _logout_admin()
     st.divider()
-    st.caption("RUN WITH PLEASURE • Comunidade de Treinos")
+    st.caption("BARRA OCEAN RUNNERS • Praia da Barra, Aveiro")
+    st.link_button("📸 Instagram", "https://www.instagram.com/barraocean.runners?stkn=cGlkcDF3c3Q1Znh2", use_container_width=True)
+    st.link_button("🧡 Clube Strava", "https://www.strava.com/clubs/1142497", use_container_width=True)
 
 events = load_events()
 polls = load_polls()

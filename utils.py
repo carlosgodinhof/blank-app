@@ -52,7 +52,7 @@ def build_whatsapp_message(ev: dict) -> str:
         ev.get("status", "Confirmado"), "✅"
     )
     lines = [
-        f"🏃 *RUN WITH PLEASURE — {ev.get('title', 'Treino')}*",
+        f"🏃 *BARRA OCEAN RUNNERS — {ev.get('title', 'Treino')}*",
         f"{status_emoji} *Estado:* {ev.get('status', 'Confirmado')}",
         f"📅 *Data:* {ev.get('date', 'A definir')} às {ev.get('time', '19:30')}",
         f"📍 *Local:* {ev.get('location') or 'A definir'}",
