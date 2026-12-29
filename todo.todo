@@ -20,4 +20,4 @@
 ## 4. Simplicidade & Organização
 - [x] Partilha rápida no WhatsApp e exportação `.ics` para calendário.
 - [x] Lista de Provas Alvo: separador dedicado `🏁 Provas Alvo` para combinar boleias.
-- [ ] Base de dados persistente (Supabase ou Google Sheets): migrar os ficheiros `data/*.json` quando o grupo crescer, para nunca perder histórico no Streamlit Cloud.
+- [x] Base de dados persistente (Supabase): suporte implementado em `data_manager.py` + `supabase_schema.sql` (com fallback automático para JSON local).

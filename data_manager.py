@@ -56,6 +56,26 @@ EVENT_DEFAULTS = {
 }
 
 
+def _get_supabase_client():
+    """Devolve cliente Supabase se SUPABASE_URL e SUPABASE_KEY estiverem configurados."""
+    url = os.environ.get("SUPABASE_URL", "")
+    key = os.environ.get("SUPABASE_KEY", "")
+    if not url or not key:
+        try:
+            import streamlit as st
+            url = str(st.secrets.get("SUPABASE_URL", ""))
+            key = str(st.secrets.get("SUPABASE_KEY", ""))
+        except Exception:
+            pass
+    if not url or not key:
+        return None
+    try:
+        from supabase import create_client
+        return create_client(url, key)
+    except Exception:
+        return None
+
+
 def now_timestamp() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -139,6 +159,14 @@ def normalize_event(ev: dict) -> dict:
 
 
 def load_events() -> list[dict]:
+    sb = _get_supabase_client()
+    if sb:
+        try:
+            res = sb.table("events").select("*").execute()
+            return [normalize_event(e) for e in (res.data or [])]
+        except Exception:
+            return []
+
     ensure_data_dir()
     if not os.path.exists(EVENTS_FILE):
         save_events([])
@@ -155,6 +183,11 @@ def load_events() -> list[dict]:
 
 def save_events(events: list[dict]):
     normalized = [normalize_event(e) for e in events]
+    sb = _get_supabase_client()
+    if sb:
+        if normalized:
+            sb.table("events").upsert(normalized).execute()
+        return
     _atomic_write_json(EVENTS_FILE, normalized)
 
 
@@ -187,6 +220,10 @@ def upsert_event(event_data: dict) -> dict:
 
 
 def delete_event(event_id: str) -> bool:
+    sb = _get_supabase_client()
+    if sb:
+        sb.table("events").delete().eq("id", event_id).execute()
+        return True
     events = load_events()
     filtered = [e for e in events if e["id"] != event_id]
     if len(filtered) == len(events):
@@ -250,6 +287,14 @@ def remove_participant(event_id: str, name: str) -> bool:
 
 
 def load_polls() -> list[dict]:
+    sb = _get_supabase_client()
+    if sb:
+        try:
+            res = sb.table("polls").select("*").execute()
+            return res.data or []
+        except Exception:
+            return []
+
     ensure_data_dir()
     if not os.path.exists(POLLS_FILE):
         save_polls([])
@@ -263,10 +308,23 @@ def load_polls() -> list[dict]:
 
 
 def save_polls(polls: list[dict]):
+    sb = _get_supabase_client()
+    if sb:
+        if polls:
+            sb.table("polls").upsert(polls).execute()
+        return
     _atomic_write_json(POLLS_FILE, polls)
 
 
 def load_run_logs() -> list[dict]:
+    sb = _get_supabase_client()
+    if sb:
+        try:
+            res = sb.table("run_logs").select("*").execute()
+            return res.data or []
+        except Exception:
+            return []
+
     ensure_data_dir()
     if not os.path.exists(RUN_LOGS_FILE):
         save_run_logs([])
@@ -280,6 +338,11 @@ def load_run_logs() -> list[dict]:
 
 
 def save_run_logs(logs: list[dict]):
+    sb = _get_supabase_client()
+    if sb:
+        if logs:
+            sb.table("run_logs").upsert(logs).execute()
+        return
     _atomic_write_json(RUN_LOGS_FILE, logs)
 
 
