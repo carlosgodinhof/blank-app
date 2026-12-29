@@ -7,6 +7,7 @@ from datetime import datetime
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 EVENTS_FILE = os.path.join(DATA_DIR, "events.json")
 POLLS_FILE = os.path.join(DATA_DIR, "polls.json")
+RUN_LOGS_FILE = os.path.join(DATA_DIR, "run_logs.json")
 
 EVENT_TYPES = [
     "Treino Semanal",
@@ -315,3 +316,51 @@ def load_polls() -> list[dict]:
 
 def save_polls(polls: list[dict]):
     _atomic_write_json(POLLS_FILE, polls)
+
+
+def load_run_logs() -> list[dict]:
+    ensure_data_dir()
+    if not os.path.exists(RUN_LOGS_FILE):
+        save_run_logs([])
+        return []
+    try:
+        with open(RUN_LOGS_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+            return raw if isinstance(raw, list) else []
+    except Exception:
+        return []
+
+
+def save_run_logs(logs: list[dict]):
+    _atomic_write_json(RUN_LOGS_FILE, logs)
+
+
+def add_run_log(
+    athlete_name: str,
+    run_date: str,
+    distance_km: float,
+    pace: str = "",
+    feeling: str = "Bom",
+    notes: str = "",
+) -> tuple[bool, str]:
+    clean_name = athlete_name.strip()
+    if not clean_name:
+        return False, "Por favor, indique o seu nome."
+    if distance_km <= 0:
+        return False, "A distância deve ser maior que 0 km."
+
+    logs = load_run_logs()
+    logs.append(
+        {
+            "id": str(uuid.uuid4())[:8],
+            "athlete": clean_name,
+            "date": run_date,
+            "distance_km": round(float(distance_km), 2),
+            "pace": pace.strip(),
+            "feeling": feeling,
+            "notes": notes.strip(),
+            "created_at": now_timestamp(),
+        }
+    )
+    save_run_logs(logs)
+    return True, f"Treino de {distance_km:.1f} km registado para {clean_name}! 🏅"
